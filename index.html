@@ -135,8 +135,8 @@ NAME2ID.set(norm('กำไร (ขาดทุน) สะสมยังไม�
 const blankPlan = () => ({bench:'',pct:'',pm:'75',ctt:'5',why:'',lines:Object.create(null)});
 const blankSampling = () => ({line:'',lines:Object.create(null)});
 const blank = () => ({app:'audit-project',version:1,
-  company:{name:'',yearEnd:'',address:'',business:'',fxLoss:'admin'},
-  tb:{cur:null,prv:null}, plan:blankPlan(), gl:null, sampling:blankSampling(), map:Object.create(null), adj:[], review:Object.create(null), text:Object.create(null)});
+  company:{name:'',yearEnd:'',address:'',business:'',fxLoss:'admin',form:'co',fsType:'normal',startDate:''},
+  tb:{cur:null,prv:null}, plan:blankPlan(), gl:null, sampling:blankSampling(), notesOff:Object.create(null), map:Object.create(null), adj:[], review:Object.create(null), text:Object.create(null)});
 let S = blank();
 let dirty = false;
 const UI = {tab:'company', wb:null, mapBook:null, sel:null, form:null, onlyUnmapped:false, flt:null, lead:null, msg:{}};
@@ -158,10 +158,59 @@ function yearLabels(){
   const lab=(t,off)=> t&&/^\d{4}$/.test(t.label)?t.label:(base?String(base-off):(off?'ปีก่อน':'ปีปัจจุบัน'));
   return {cur:lab(S.tb.cur,0), prv:lab(S.tb.prv,1)};
 }
-function thaiDate(){
-  if(!S.company.yearEnd) return '[รอข้อมูล: วันสิ้นรอบบัญชี]';
-  const d=new Date(S.company.yearEnd+'T00:00:00');
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} พ.ศ. ${d.getFullYear()+543}`;
+const longDate=iso=>{const d=new Date(iso+'T00:00:00'); return `${d.getDate()} ${MONTHS[d.getMonth()]} พ.ศ. ${d.getFullYear()+543}`;};
+function thaiDate(){ return S.company.yearEnd?longDate(S.company.yearEnd):'[รอข้อมูล: วันสิ้นรอบบัญชี]'; }
+/* ---------- รูปแบบกิจการ (แบบตามประกาศ DBD พ.ศ. 2566) และประเภทงบ ---------- */
+const FORMS={
+  co:{label:'บริษัทจำกัด',dbd:'แบบ 2 (บริษัทจำกัด)',word:'บริษัท',eq:'ผู้ถือหุ้น',signer:'กรรมการ',meeting:'ที่ประชุมสามัญผู้ถือหุ้น',re:'ยังไม่ได้จัดสรร'},
+  lp:{label:'ห้างหุ้นส่วนจำกัด',dbd:'แบบ 1 (ห้างหุ้นส่วนจดทะเบียน)',word:'ห้างฯ',eq:'ผู้เป็นหุ้นส่วน',signer:'หุ้นส่วนผู้จัดการ',meeting:'ที่ประชุมผู้เป็นหุ้นส่วน',capital:'ทุนของผู้เป็นหุ้นส่วน',re:'กำไร (ขาดทุน) สะสมยังไม่ได้แบ่ง'},
+  op:{label:'ห้างหุ้นส่วนสามัญนิติบุคคล',dbd:'แบบ 1 (ห้างหุ้นส่วนจดทะเบียน)',word:'ห้างฯ',eq:'ผู้เป็นหุ้นส่วน',signer:'หุ้นส่วนผู้จัดการ',meeting:'ที่ประชุมผู้เป็นหุ้นส่วน',capital:'ทุนของผู้เป็นหุ้นส่วน',re:'กำไร (ขาดทุน) สะสมยังไม่ได้แบ่ง'},
+  fo:{label:'นิติบุคคลต่างประเทศที่ประกอบธุรกิจในไทย',dbd:'แบบ 4 (นิติบุคคลที่ตั้งขึ้นตามกฎหมายต่างประเทศ)',word:'กิจการ',eq:'สำนักงานใหญ่',signer:'ผู้มีอำนาจกระทำการแทนในประเทศไทย',meeting:'ผู้มีอำนาจของสำนักงานใหญ่',capital:'บัญชีสำนักงานใหญ่',re:'กำไร (ขาดทุน) สะสมของสาขา'},
+  jv:{label:'กิจการร่วมค้า',dbd:'แบบ 5 (กิจการร่วมค้าตามประมวลรัษฎากร)',word:'กิจการร่วมค้า',eq:'ผู้ร่วมค้า',signer:'ผู้มีอำนาจลงนามของกิจการร่วมค้า',meeting:'ที่ประชุมผู้ร่วมค้า',capital:'เงินลงทุนจากผู้ร่วมค้า',re:'กำไร (ขาดทุน) สะสมยังไม่ได้แบ่ง'}
+};
+const FS_TYPES={normal:'งบปกติ',first:'งบปีแรก',second:'งบปีที่สอง',closed:'งบเลิกกิจการ'};
+const form=()=>FORMS[S.company.form];
+const isClosed=()=>S.company.fsType==='closed', isFirst=()=>S.company.fsType==='first';
+const startText=()=>S.company.startDate?longDate(S.company.startDate):`[รอข้อมูล: ${isClosed()?'วันเริ่มรอบบัญชีสุดท้าย':'วันจดทะเบียนจัดตั้ง'}]`;
+const bsPeriod=()=>(isClosed()?'ณ วันเลิกกิจการ วันที่ ':'ณ วันที่ ')+thaiDate();
+const plPeriod=()=>isFirst()||isClosed()?`สำหรับรอบระยะเวลาตั้งแต่วันที่ ${startText()} ถึงวันที่ ${thaiDate()}`:'สำหรับปีสิ้นสุดวันที่ '+thaiDate();
+/* คีย์ข้อความที่แก้เอง แยกตามรูปแบบกิจการ เพื่อไม่ให้ข้อความของรูปแบบหนึ่งไปโผล่ในอีกรูปแบบ */
+const fk=k=>S.company.form==='co'?k:`${k}-${S.company.form}`;
+/* งบปีแรกไม่มีข้อมูลเปรียบเทียบ: ตัดคอลัมน์ปีก่อนออกจากทุกตาราง */
+function onePeriod(html){
+  if(!isFirst()) return html;
+  const box=document.createElement('div'); box.innerHTML=html;
+  box.querySelectorAll('table.fs tr').forEach(tr=>{
+    const ns=[...tr.cells].filter(c=>c.classList.contains('n'));
+    if(ns.length===2) ns[1].remove();
+    else [...tr.cells].forEach(c=>{ if(c.colSpan>1) c.colSpan--; });
+  });
+  return box.innerHTML;
+}
+function fsWarnings(C){
+  const out=[], c=S.company;
+  if(c.form!=='co'){
+    const bad=['premp','premc','legal','approp',].filter(id=>shown(C,id));
+    if(bad.length) out.push(`มียอดรายการที่ใช้กับบริษัทจำกัด: ${bad.map(id=>L[id].name).join(', ')} ตรวจการจับคู่รายการ`);
+  }
+  if(isFirst()&&S.tb.prv&&S.tb.prv.rows.some(r=>r.amt)) out.push('เลือกงบปีแรก แต่ TB มียอดปีเปรียบเทียบ (คอลัมน์ปีก่อนถูกซ่อน) ตรวจว่าเลือกประเภทงบถูกต้อง');
+  if(c.startDate&&c.yearEnd&&c.startDate>c.yearEnd) out.push('วันเริ่มรอบบัญชีอยู่หลังวันสิ้นรอบ');
+  return out;
+}
+/* ส่วนของเจ้าของสำหรับรูปแบบที่ไม่ใช่บริษัทจำกัด */
+function ownerEquity(C,tr,hd){
+  const F=form(), {cur,prv}=C.years; let h='';
+  const cap=['capp','capc'].filter(id=>shown(C,id));
+  if(S.company.form==='fo') h+=cap.length?tr(F.capital,cap.reduce((t,id)=>t+cur.disp(id),0),cap.reduce((t,id)=>t+prv.disp(id),0),{ind:2,id:cap.at(-1)}):'';
+  else if(cap.length){
+    h+=hd(F.capital,1);
+    for(const id of cap) detailRows(C,id).forEach(r=>{ h+=tr(esc(r.label),r.c,r.p,{ind:2,id}); });
+  }
+  for(const id of ['premp','premc','capsur','legal','approp']) if(shown(C,id)) h+=tr(esc(L[id].name),cur.disp(id),prv.disp(id),{ind:2,id});
+  h+=tr(`<a class="lnk" data-act="lead" data-id="re">${F.re}</a>`,cur.t.reEnd,prv.t.reEnd,{ind:2});
+  if(shown(C,'eqint')) h+=tr(esc(L.eqint.name),cur.disp('eqint'),prv.disp('eqint'),{ind:2,id:'eqint'});
+  if(shown(C,'oce')) h+=tr('องค์ประกอบอื่นของส่วนของ'+F.eq,cur.disp('oce'),prv.disp('oce'),{ind:2,id:'oce'});
+  return h;
 }
 const coName = () => S.company.name || '[รอข้อมูล: ชื่อบริษัท]';
 const mk = s => esc(s).replace(/\[รอข้อมูล[^\]]*\]/g,m=>`<mark>${m}</mark>`);
@@ -246,7 +295,7 @@ const NOTE_GROUPS=[
  ['sales','service'],['oinc'],['cogs','cos'],['sell'],['admin'],['oexp'],['fin'],['citp','tax']
 ];
 const GROUP_TITLE={wipc:WIP,stloan:'เงินให้กู้ยืม',bioc:'สินทรัพย์ชีวภาพ',hfsc:'สินทรัพย์ไม่หมุนเวียนที่ถือไว้เพื่อขาย',dta:'สินทรัพย์และหนี้สินภาษีเงินได้รอการตัดบัญชี',ap:'เจ้าหนี้การค้าและเจ้าหนี้อื่น',advc:ADV,ltcur:'เงินกู้ยืมระยะยาว',leasec:'หนี้สินตามสัญญาเช่าเงินทุน',empc:'ประมาณการหนี้สินสำหรับผลประโยชน์พนักงาน',provc:'ประมาณการหนี้สินอื่น',ocl:'หนี้สินอื่น',sales:'รายได้จากการขายสินค้าและรายได้จากการให้บริการ',cogs:'ต้นทุนขายและต้นทุนการให้บริการ',citp:'ภาษีเงินได้'};
-function noteList(C){
+function noteList(C,everything){
   const list=[{key:'general',title:'ข้อมูลทั่วไป'},{key:'basis',title:'เกณฑ์ในการจัดทำงบการเงิน'},{key:'policy',title:'สรุปนโยบายการบัญชีที่สำคัญ'}];
   for(const g of NOTE_GROUPS){
     const ids=g.filter(id=>shown(C,id));
@@ -254,8 +303,9 @@ function noteList(C){
     list.push({key:g[0],ids,title:ids.length>1?(GROUP_TITLE[g[0]]||L[ids[0]].name):L[ids[0]].name});
   }
   for(const [key,title] of [['related','รายการกับบุคคลและกิจการที่เกี่ยวข้องกัน'],['commit','ภาระผูกพันและหนี้สินที่อาจเกิดขึ้น'],['events','เหตุการณ์ภายหลังรอบระยะเวลารายงาน'],['approve','การอนุมัติให้ออกงบการเงิน']]) list.push({key,title});
-  list.forEach((n,i)=>n.no=i+1);
-  return list;
+  const out=everything?list:list.filter(n=>!noteHidden(C,n));
+  out.forEach((n,i)=>n.no=i+1);
+  return out;
 }
 function noteNoOf(notes){ const m={}; notes.forEach(n=>(n.ids||[]).forEach(id=>m[id]=n.no)); return m; }
 
@@ -263,7 +313,10 @@ function noteNoOf(notes){ const m={}; notes.forEach(n=>(n.ids||[]).forEach(id=>m
 function dochead(title,period){
   return `<div class="dochead">${mk(coName())}<br>${esc(title)}<br>${mk(period)}</div>`;
 }
-const signBlock = () => `<div class="sign">ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ<br><br>ลงชื่อ ................................................................ กรรมการ<br>( ${ed('director','[รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม]')} )</div>`;
+const signBlock = () => {
+  const role=isClosed()?'ผู้ชำระบัญชี':form().signer;
+  return `<div class="sign">ขอรับรองว่ารายการข้างต้นเป็นความจริงและถูกต้องทุกประการ<br><br>ลงชื่อ ................................................................ ${role}<br>( ${isClosed()?ed('liquidator','[รอข้อมูล: ชื่อผู้ชำระบัญชี]'):ed(fk('director'),S.company.form==='co'?'[รอข้อมูล: ชื่อกรรมการผู้มีอำนาจลงนาม]':`[รอข้อมูล: ชื่อ${role}]`)} )</div>`;
+};
 function statements(C,notes){
   const no=noteNoOf(notes), Y=yearLabels(), {cur,prv}=C.years;
   const head=`<div class="unit">หน่วย : บาท</div><table class="fs"><thead><tr><th></th><th class="nt">หมายเหตุ</th><th class="n">${esc(Y.cur)}</th><th class="n">${esc(Y.prv)}</th></tr></thead><tbody>`;
@@ -273,26 +326,27 @@ function statements(C,notes){
   const lines=(sec,ind=2)=>LINES.filter(l=>l.sec===sec&&shown(C,l.id)).map(l=>tr(esc(l.name),cur.disp(l.id),prv.disp(l.id),{ind,id:l.id})).join('');
   const T=(label,k,cls='total',ind=1)=>tr(label,cur.t[k],prv.t[k],{cls,ind});
   const foot='<p>หมายเหตุประกอบงบการเงินเป็นส่วนหนึ่งของงบการเงินนี้</p>';
-  const bsDate='ณ วันที่ '+thaiDate(), plDate='สำหรับปีสิ้นสุดวันที่ '+thaiDate();
+  const bsDate=bsPeriod(), plDate=plPeriod(), F=form(), isCo=S.company.form==='co';
   const assets=hd('สินทรัพย์')+hd('สินทรัพย์หมุนเวียน',1)+lines('CA')+T('รวมสินทรัพย์หมุนเวียน','CA')
     +hd('สินทรัพย์ไม่หมุนเวียน',1)+lines('NCA')+T('รวมสินทรัพย์ไม่หมุนเวียน','NCA')+T('รวมสินทรัพย์','assets','total grand',0);
   const eqLines=ids=>ids.filter(id=>shown(C,id)).map(id=>tr(esc(L[id].name.replace(/^ทุนที่ชำระแล้ว - /,'').replace(/^กำไร \(ขาดทุน\) สะสมจัดสรรแล้ว - /,'จัดสรรแล้ว - ')),cur.disp(id),prv.disp(id),{ind:2,id})).join('');
-  const liab=hd('หนี้สินและส่วนของผู้ถือหุ้น')+hd('หนี้สินหมุนเวียน',1)+lines('CL')+T('รวมหนี้สินหมุนเวียน','CL')
+  const liab=hd('หนี้สินและส่วนของ'+F.eq)+hd('หนี้สินหมุนเวียน',1)+lines('CL')+T('รวมหนี้สินหมุนเวียน','CL')
     +hd('หนี้สินไม่หมุนเวียน',1)+lines('NCL')+T('รวมหนี้สินไม่หมุนเวียน','NCL')+T('รวมหนี้สิน','liab')
-    +hd('ส่วนของผู้ถือหุ้น',1)+hd('ทุนจดทะเบียน',1)
+    +hd('ส่วนของ'+F.eq,1)+(isCo?''
++hd('ทุนจดทะเบียน',1)
     +`<tr><td class="i2">${ed('regshare','หุ้นสามัญ [รอข้อมูล: จำนวนหุ้น] หุ้น มูลค่าหุ้นละ [รอข้อมูล: มูลค่าหุ้น] บาท')}</td><td></td><td class="n" colspan="2">${ed('regcap','[รอข้อมูล: ทุนจดทะเบียน]')}</td></tr>`
     +hd('ทุนที่ชำระแล้ว',1)+eqLines(['capp','capc'])+eqLines(['premp','premc','capsur'])
     +hd('กำไร (ขาดทุน) สะสม',1)+eqLines(['legal','approp'])
     +tr(`<a class="lnk" data-act="lead" data-id="re">ยังไม่ได้จัดสรร</a>`,cur.t.reEnd,prv.t.reEnd,{ind:2})
-    +eqLines(['eqint','oce'])+T('รวมส่วนของผู้ถือหุ้น','equity')+T('รวมหนี้สินและส่วนของผู้ถือหุ้น','le','total grand',0);
+    +eqLines(['eqint','oce']):ownerEquity(C,tr,hd))+T('รวมส่วนของ'+F.eq,'equity')+T('รวมหนี้สินและส่วนของ'+F.eq,'le','total grand',0);
   const pl=hd('รายได้')+lines('REV',1)+T('รวมรายได้','REV')+hd('ค่าใช้จ่าย')+lines('EXP',1)+T('รวมค่าใช้จ่าย','EXP')
     +T('กำไร (ขาดทุน) ก่อนต้นทุนทางการเงินและภาษีเงินได้','ebit','total',0)
     +tr('ต้นทุนทางการเงิน',cur.t.FIN,prv.t.FIN,{id:'fin'})+T('กำไร (ขาดทุน) ก่อนภาษีเงินได้','ebt','total',0)
     +tr('ภาษีเงินได้',cur.t.TAX,prv.t.TAX,{id:'tax'})+T('กำไร (ขาดทุน) สุทธิ','profit','total grand',0);
-  const approval=`<p>${ed('approval','งบการเงินนี้ได้รับอนุมัติจากที่ประชุมสามัญผู้ถือหุ้นครั้งที่ [รอข้อมูล: ครั้งที่] เมื่อวันที่ [รอข้อมูล: วันประชุม]')}</p>`;
-  return `<div class="paper pg">${dochead('งบฐานะการเงิน',bsDate)}${head}${assets}</tbody></table>${foot}${approval}${signBlock()}</div>
+  const approval=`<p>${ed(fk('approval'),`งบการเงินนี้ได้รับอนุมัติจาก${F.meeting}ครั้งที่ [รอข้อมูล: ครั้งที่] เมื่อวันที่ [รอข้อมูล: วันประชุม]`)}</p>`;
+  return onePeriod(`<div class="paper pg">${dochead('งบฐานะการเงิน',bsDate)}${head}${assets}</tbody></table>${foot}${approval}${signBlock()}</div>
     <div class="paper pg">${dochead('งบฐานะการเงิน',bsDate)}${head}${liab}</tbody></table>${foot}${signBlock()}</div>
-    <div class="paper pg">${dochead('งบกำไรขาดทุน',plDate)}${head}${pl}</tbody></table>${foot}${signBlock()}</div>`;
+    <div class="paper pg">${dochead('งบกำไรขาดทุน',plDate)}${head}${pl}</tbody></table>${foot}${signBlock()}</div>`);
 }
 
 /* ============ หมายเหตุประกอบงบ ============ */
@@ -370,19 +424,22 @@ function policies(C){
 const blk = inner => `<tr><td><div class="note">${inner}</div></td></tr>`;
 function notesDoc(C,notes){
   const warnings=[], out=[];
-  const no=noteNoOf(notes), rp=notes.find(n=>n.key==='related').no;
+  const no=noteNoOf(notes), rp=notes.find(n=>n.key==='related')?.no;
   const h=n=>`<h3 id="note-${n.no}">${n.no}. ${esc(n.title)}</h3>`;
   const p=(key,def)=>`<p>${ed(key,def)}</p>`;
   for(const n of notes){
     if(n.key==='general'){
-      out.push(blk(h(n)+p('gen1',`${coName()} ("บริษัท") เป็นนิติบุคคลประเภท [รอข้อมูล: ประเภทนิติบุคคล] จดทะเบียนในประเทศไทย เมื่อวันที่ [รอข้อมูล: วันที่จดทะเบียนจัดตั้ง] ทะเบียนเลขที่ [รอข้อมูล: เลขทะเบียนนิติบุคคล]`)
+      out.push(blk(h(n)+p(fk('gen1'),`${coName()} ("${form().word}") เป็นนิติบุคคลประเภท${form().label} จดทะเบียนในประเทศไทย เมื่อวันที่ ${S.company.startDate&&['first','second'].includes(S.company.fsType)?longDate(S.company.startDate):'[รอข้อมูล: วันที่จดทะเบียนจัดตั้ง]'} ทะเบียนเลขที่ [รอข้อมูล: เลขทะเบียนนิติบุคคล]`)
         +p('gen2','ที่ตั้งสำนักงานใหญ่ : '+(S.company.address||'[รอข้อมูล: ที่อยู่]'))+p('gen3','ลักษณะธุรกิจ : '+(S.company.business||'[รอข้อมูล: ประเภทธุรกิจ]'))));
     } else if(n.key==='basis'){
       out.push(blk(h(n)+p('basis1','2.1 งบการเงินนี้จัดทำขึ้นตามมาตรฐานการรายงานทางการเงินสำหรับกิจการที่ไม่มีส่วนได้เสียสาธารณะ (ปรับปรุง 2565) ที่ออกโดยสภาวิชาชีพบัญชี')
-        +p('basis2','2.2 การแสดงรายการในงบการเงินเป็นไปตามประกาศกรมพัฒนาธุรกิจการค้า เรื่อง กำหนดรายการย่อที่ต้องมีในงบการเงิน พ.ศ. 2566 แบบ 2 (บริษัทจำกัด)')
-        +p('basis3','2.3 งบการเงินนี้จัดทำโดยใช้เกณฑ์ราคาทุนเดิม เว้นแต่จะเปิดเผยเป็นอย่างอื่นในนโยบายการบัญชี')));
+        +p(fk('basis2'),'2.2 การแสดงรายการในงบการเงินเป็นไปตามประกาศกรมพัฒนาธุรกิจการค้า เรื่อง กำหนดรายการย่อที่ต้องมีในงบการเงิน พ.ศ. 2566 '+form().dbd)
+        +(isClosed()
+          ?p('basis3c',`2.3 ${form().word}ได้จดทะเบียนเลิกกิจการเมื่อวันที่ ${thaiDate()} และอยู่ระหว่างการชำระบัญชี งบการเงินนี้จึงไม่ได้จัดทำตามข้อสมมติการดำเนินงานต่อเนื่อง สินทรัพย์และหนี้สินแสดงด้วย [รอข้อมูล: เกณฑ์การวัดมูลค่า]`)
+          :p('basis3','2.3 งบการเงินนี้จัดทำโดยใช้เกณฑ์ราคาทุนเดิม เว้นแต่จะเปิดเผยเป็นอย่างอื่นในนโยบายการบัญชี'))
+        +secondYearNote(p)));
     } else if(n.key==='policy'){
-      policies(C).forEach((pl,i)=>out.push(blk((i?'':h(n)+'<p>นโยบายการบัญชีที่สำคัญที่ใช้ในการจัดทำงบการเงินของบริษัท มีดังนี้</p>')
+      policies(C).forEach((pl,i)=>out.push(blk((i?'':h(n)+`<p>นโยบายการบัญชีที่สำคัญที่ใช้ในการจัดทำงบการเงินของ${form().word} มีดังนี้</p>`)
         +`<h3>${n.no}.${i+1} ${esc(pl.title)}</h3>`+pl.ps.map(([k,t])=>p(`pol-${pl.key}-${k}`,t)).join(''))));
     } else if(n.ids){
       let body='';
@@ -406,7 +463,7 @@ function notesDoc(C,notes){
       const rows=[...C.acc.values()].filter(a=>/กรรมการ|เกี่ยวข้องกัน|บริษัทย่อย|บริษัทร่วม|ผู้ถือหุ้น(?!ของ)/.test(a.name)&&S.map[a.code]&&L[S.map[a.code]].sec!=='EQ')
         .map(a=>{const s=L[S.map[a.code]].sign; return {label:a.name,c:(a.cur+a.adjCur)*s,p:(a.prv+a.adjPrv)*s};}).filter(r=>r.c||r.p)
         .map(r=>({...r,cls:'plain'}));
-      out.push(blk(h(n)+p('rp1','บริษัทมีรายการกับบุคคลและกิจการที่เกี่ยวข้องกัน รายชื่อและลักษณะความสัมพันธ์ : [รอข้อมูล: รายชื่อบุคคลและกิจการที่เกี่ยวข้องกัน]')
+      out.push(blk(h(n)+p(fk('rp1'),form().word+'มีรายการกับบุคคลและกิจการที่เกี่ยวข้องกัน รายชื่อและลักษณะความสัมพันธ์ : [รอข้อมูล: รายชื่อบุคคลและกิจการที่เกี่ยวข้องกัน]')
         +(rows.length?numTable(rows,{total:null,head:'ยอดตามบัญชีใน TB ที่ชื่อระบุความเกี่ยวข้อง'}).html:'')
         +p('rp2','นโยบายการกำหนดราคา มูลค่าซื้อขายระหว่างปี และค่าตอบแทนผู้บริหาร : [รอข้อมูล: GL แยกตามคู่ค้าและทะเบียนเงินเดือน]')));
     } else if(n.key==='commit'){
@@ -417,8 +474,16 @@ function notesDoc(C,notes){
       out.push(blk(h(n)+p('approve','งบการเงินนี้ได้รับอนุมัติให้ออกโดย [รอข้อมูล: ผู้มีอำนาจอนุมัติ] เมื่อวันที่ [รอข้อมูล: วันที่อนุมัติ]')));
     }
   }
-  const html=`<div class="paper"><table class="pages"><thead><tr><td>${dochead('หมายเหตุประกอบงบการเงิน','สำหรับปีสิ้นสุดวันที่ '+thaiDate())}</td></tr></thead><tbody>${out.join('')}</tbody><tfoot><tr><td>${signBlock()}</td></tr></tfoot></table></div>`;
+  const html=onePeriod(`<div class="paper"><table class="pages"><thead><tr><td>${dochead('หมายเหตุประกอบงบการเงิน',plPeriod())}</td></tr></thead><tbody>${out.join('')}</tbody><tfoot><tr><td>${signBlock()}</td></tr></tfoot></table></div>`);
   return {html,warnings,rp,no};
+}
+function secondYearNote(p){
+  const c=S.company; if(c.fsType!=='second') return '';
+  if(!c.startDate||!c.yearEnd) return p('basis4','2.4 [รอข้อมูล: ช่วงเวลาของรอบระยะเวลาบัญชีแรก (ปีเปรียบเทียบ)]');
+  const end=new Date(c.yearEnd+'T00:00:00Z'); end.setUTCFullYear(end.getUTCFullYear()-1);
+  const full=new Date(end); full.setUTCFullYear(full.getUTCFullYear()-1); full.setUTCDate(full.getUTCDate()+1);
+  if(new Date(c.startDate+'T00:00:00Z')<=full) return '';
+  return p('basis4',`2.4 งบการเงินเปรียบเทียบเป็นงบของรอบระยะเวลาบัญชีแรก ตั้งแต่วันที่ ${longDate(c.startDate)} ถึงวันที่ ${longDate(end.toISOString().slice(0,10))} ซึ่งสั้นกว่า 12 เดือน ตัวเลขจึงอาจเปรียบเทียบกันโดยตรงไม่ได้`);
 }
 const pending = html => (html.match(/\[รอข้อมูล/g)||[]).length;
 
@@ -464,7 +529,11 @@ const VIEWS={
 company(){
   const c=S.company, f=(k,label,type='text')=>`<label class="f">${label}<input type="${type}" data-co="${k}" value="${esc(c[k])}"></label>`;
   return `<div class="card"><h2>ข้อมูลกิจการ</h2>
-   <div class="row">${f('name','ชื่อบริษัท')}${f('yearEnd','วันสิ้นรอบบัญชี','date')}</div>
+   <div class="row"><label class="f">รูปแบบกิจการ<select data-co="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}"${c.form===k?' selected':''}>${v.label}</option>`).join('')}</select></label>
+     <label class="f">ประเภทงบ<select data-co="fsType">${Object.entries(FS_TYPES).map(([k,v])=>`<option value="${k}"${c.fsType===k?' selected':''}>${v}</option>`).join('')}</select></label>
+     ${c.fsType!=='normal'?f('startDate',c.fsType==='closed'?'วันเริ่มรอบบัญชีสุดท้าย':'วันจดทะเบียนจัดตั้ง','date'):''}</div>
+   ${c.fsType==='closed'?'<div class="msg">งบเลิกกิจการ: โปรแกรมเปลี่ยนเฉพาะหัวงบ ผู้ลงนาม และหมายเหตุเกณฑ์การจัดทำ ไม่ปรับมูลค่าสินทรัพย์หรือหนี้สินให้ ต้องคีย์เป็น AJE เอง</div>':''}
+   <div class="row">${f('name','ชื่อบริษัท')}${f('yearEnd',c.fsType==='closed'?'วันเลิกกิจการ':'วันสิ้นรอบบัญชี','date')}</div>
    <div class="row">${f('address','ที่อยู่')}${f('business','ประเภทธุรกิจ')}</div>
    <div class="row"><label class="f">ผลขาดทุนสุทธิที่หักกลบ (เช่น อัตราแลกเปลี่ยน) แสดงใน
      <select data-co="fxLoss"><option value="admin"${c.fxLoss==='admin'?' selected':''}>ค่าใช้จ่ายในการบริหาร</option><option value="oexp"${c.fxLoss==='oexp'?' selected':''}>ค่าใช้จ่ายอื่น</option></select></label></div>
@@ -573,8 +642,8 @@ lead(){
 fs(){
   if(!S.tb.cur) return needTB();
   const C=compute(), Y=yearLabels(), body=statements(C,noteList(C));
-  const chk=['cur','prv'].map(y=>{const t=C.years[y].t,d=t.assets-t.le;return `<div class="msg ${d?'bad':'ok'}">${d?'✗':'✓'} ${esc(Y[y])}: รวมสินทรัพย์ ${money(t.assets)} ${d?'≠':'='} รวมหนี้สินและส่วนของผู้ถือหุ้น ${money(t.le)}${d?` (ต่าง ${money(d)})`:''}${C.years[y].unmapped?' · มีบัญชีที่ยังไม่จับคู่':''}</div>`;}).join('');
-  return `<div class="card noprint">${chk}<div class="row"><button data-act="print">พิมพ์งบการเงิน / บันทึก PDF</button><span class="tag draft">จุด [รอข้อมูล] ในงบ ${pending(body)} จุด</span></div></div>${body}`;
+  const chk=['cur','prv'].map(y=>{const t=C.years[y].t,d=t.assets-t.le;return `<div class="msg ${d?'bad':'ok'}">${d?'✗':'✓'} ${esc(Y[y])}: รวมสินทรัพย์ ${money(t.assets)} ${d?'≠':'='} รวมหนี้สินและส่วนของ${form().eq} ${money(t.le)}${d?` (ต่าง ${money(d)})`:''}${C.years[y].unmapped?' · มีบัญชีที่ยังไม่จับคู่':''}</div>`;}).join('');
+  return `<div class="card noprint">${chk}${fsWarnings(C).map(w=>`<div class="msg bad">${esc(w)}</div>`).join('')}<div class="row"><button data-act="print">พิมพ์งบการเงิน / บันทึก PDF</button><span class="tag draft">จุด [รอข้อมูล] ในงบ ${pending(body)} จุด</span></div></div>${body}`;
 },
 notes(){
   if(!S.tb.cur) return needTB();
@@ -831,6 +900,8 @@ function validate(o){
   if(!obj(o.company)) bad('ข้อมูลกิจการไม่ถูกต้อง');
   for(const k in s.company){ if(o.company[k]!==undefined){ if(!str(o.company[k])) bad('ข้อมูลกิจการไม่ถูกต้อง'); s.company[k]=o.company[k]; } }
   if(s.company.yearEnd&&!/^\d{4}-\d{2}-\d{2}$/.test(s.company.yearEnd)) bad('วันสิ้นรอบบัญชีไม่ถูกต้อง');
+  if(s.company.startDate&&!/^\d{4}-\d{2}-\d{2}$/.test(s.company.startDate)) bad('วันเริ่มรอบบัญชีไม่ถูกต้อง');
+  if(!Object.hasOwn(FORMS,s.company.form)||!Object.hasOwn(FS_TYPES,s.company.fsType)) bad('รูปแบบกิจการหรือประเภทงบไม่ถูกต้อง');
   if(!obj(o.tb)) bad('ไม่มีข้อมูล TB');
   for(const y of ['cur','prv']){
     const t=o.tb[y]; if(t===null) continue;
@@ -855,6 +926,7 @@ function validate(o){
   }
   s.plan=validatePlan(o.plan);
   s.gl=validateGL(o.gl); s.sampling=validateSampling(o.sampling);
+  s.notesOff=validateNotesOff(o.notesOff);
   return s;
 }
 async function openProject(file){
@@ -1437,6 +1509,61 @@ document.addEventListener('click',e=>{
   document.body.classList.add('adjprinting'); document.title=`adj-${yearLabels().cur}`;
   window.print();
 });
+</script>
+<script>
+"use strict";
+/* ============ เลือกหมายเหตุที่จะเปิดเผย ============ */
+const NOTE_LOCK=['general','basis','policy'];   /* บังคับแสดง เอาออกไม่ได้ */
+const relatedAccounts=C=>[...C.acc.values()].filter(a=>/กรรมการ|เกี่ยวข้องกัน|บริษัทย่อย|บริษัทร่วม|ผู้ถือหุ้น(?!ของ)/.test(a.name)&&S.map[a.code]&&L[S.map[a.code]].sec!=='EQ'&&(a.cur+a.adjCur||a.prv+a.adjPrv));
+const noteHasBalance=(C,n)=>!!n.ids||(n.key==='related'&&relatedAccounts(C).length>0);
+/* ข้อที่ยังมียอดจะถูกซ่อนก็ต่อเมื่อกรอกเหตุผลแล้ว */
+function noteHidden(C,n){
+  if(NOTE_LOCK.includes(n.key)||!(n.key in S.notesOff)) return false;
+  return !noteHasBalance(C,n)||!!S.notesOff[n.key].trim();
+}
+function notePicker(){
+  const C=compute(), Y=yearLabels(), all=noteList(C,true), no=new Map(noteList(C).map(n=>[n.key,n.no]));
+  const sum=(y,n)=>n.ids?money(n.ids.reduce((t,id)=>t+C.years[y].disp(id),0)):'';
+  const rows=all.map(n=>{
+    const locked=NOTE_LOCK.includes(n.key), off=!locked&&n.key in S.notesOff, bal=noteHasBalance(C,n);
+    let extra='';
+    if(off&&bal){
+      const why=S.notesOff[n.key];
+      extra=`<div class="msg ${why.trim()?'':'bad'}">${why.trim()?'ไม่เปิดเผยทั้งที่มียอด':'ข้อนี้มียอด ยังแสดงอยู่จนกว่าจะกรอกเหตุผล'}<br><input data-notewhy="${n.key}" value="${esc(why)}" placeholder="เหตุผลที่ไม่เปิดเผย (ไม่พิมพ์ลงในหมายเหตุ)" style="width:100%"></div>`;
+    }
+    return `<tr><td class="c"><input type="checkbox" data-notesel="${n.key}"${off?'':' checked'}${locked?' disabled':''}></td><td class="c">${no.get(n.key)??'-'}</td><td>${esc(n.title)}${locked?' <span class="tag">บังคับ</span>':''}${extra}</td><td class="n">${sum('cur',n)}</td><td class="n">${sum('prv',n)}</td></tr>`;
+  }).join('');
+  const hidden=all.length-no.size;
+  return `<div class="card noprint"><details id="notePick"${UI.noteClosed?'':' open'}><summary><b>เลือกหมายเหตุที่จะเปิดเผย</b> (แสดง ${no.size} จาก ${all.length} ข้อ${hidden?` · ไม่เปิดเผย ${hidden} ข้อ`:''})</summary>
+   <table class="grid"><tr><th>เปิดเผย</th><th>ข้อ</th><th>หัวข้อ</th><th>${esc(Y.cur)}</th><th>${esc(Y.prv)}</th></tr>${rows}</table>
+   <div>เลขข้อเรียงใหม่และเลขอ้างอิงในงบการเงินเปลี่ยนตาม ยอดในงบไม่เปลี่ยน</div></details></div>`;
+}
+const baseNotesView=VIEWS.notes;
+VIEWS.notes=function(){ return S.tb.cur?notePicker()+baseNotesView():baseNotesView(); };
+function redrawNotes(){
+  const go=()=>setTimeout(()=>{ if(UI.tab!=='notes') return; const y=window.scrollY, k=document.activeElement?.dataset?.notewhy; render(); window.scrollTo(0,y); if(k) document.querySelector(`[data-notewhy="${k}"]`)?.focus({preventScroll:true}); },0);
+  if(pointerDown) document.addEventListener('pointerup',go,{once:true}); else go();
+}
+document.addEventListener('input',e=>{ const k=e.target.dataset?.notewhy; if(k){ S.notesOff[k]=e.target.value; touch(); } });
+document.addEventListener('change',e=>{
+  const k=e.target.dataset?.notesel;
+  if(k){ if(e.target.checked) delete S.notesOff[k]; else S.notesOff[k]=''; touch(); redrawNotes(); }
+  else if(e.target.dataset?.notewhy) redrawNotes();
+});
+document.addEventListener('toggle',e=>{ if(e.target.id==='notePick') UI.noteClosed=!e.target.open; },true);
+function validateNotesOff(o){
+  const out=Object.create(null); if(o===undefined) return out;
+  if(!o||typeof o!=='object'||Array.isArray(o)) throw new Error('ข้อมูลการเลือกหมายเหตุไม่ถูกต้อง');
+  for(const [k,v] of Object.entries(o)){
+    if(typeof v!=='string') throw new Error('ข้อมูลการเลือกหมายเหตุไม่ถูกต้อง');
+    if(!NOTE_LOCK.includes(k)) out[k]=v;
+  }
+  return out;
+}
+</script>
+<script>
+/* เปลี่ยนรูปแบบกิจการหรือประเภทงบแล้ววาดหน้าข้อมูลกิจการใหม่ */
+document.addEventListener('change',e=>{ if(['form','fsType'].includes(e.target.dataset?.co)) setTimeout(render,0); });
 </script>
 </body>
 </html>
