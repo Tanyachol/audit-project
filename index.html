@@ -1540,8 +1540,11 @@ function notePicker(){
 }
 const baseNotesView=VIEWS.notes;
 VIEWS.notes=function(){ return S.tb.cur?notePicker()+baseNotesView():baseNotesView(); };
+/* หน้างบการเงินใช้กล่องเลือกและค่าชุดเดียวกับหน้าหมายเหตุ */
+const baseFsView=VIEWS.fs;
+VIEWS.fs=function(){ return S.tb.cur?notePicker()+baseFsView():baseFsView(); };
 function redrawNotes(){
-  const go=()=>setTimeout(()=>{ if(UI.tab!=='notes') return; const y=window.scrollY, k=document.activeElement?.dataset?.notewhy; render(); window.scrollTo(0,y); if(k) document.querySelector(`[data-notewhy="${k}"]`)?.focus({preventScroll:true}); },0);
+  const go=()=>setTimeout(()=>{ if(UI.tab!=='notes'&&UI.tab!=='fs') return; const y=window.scrollY, k=document.activeElement?.dataset?.notewhy; render(); window.scrollTo(0,y); if(k) document.querySelector(`[data-notewhy="${k}"]`)?.focus({preventScroll:true}); },0);
   if(pointerDown) document.addEventListener('pointerup',go,{once:true}); else go();
 }
 document.addEventListener('input',e=>{ const k=e.target.dataset?.notewhy; if(k){ S.notesOff[k]=e.target.value; touch(); } });
