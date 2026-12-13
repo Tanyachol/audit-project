@@ -82,6 +82,8 @@ table.pages>tfoot .sign{margin-top:18px}
   a.lnk{color:#000;text-decoration:none}
 }
 /* แท็บวางแผน */
+#adjPrint{display:none}
+@media print{body.adjprinting main{display:none}body.adjprinting #adjPrint{display:block;font-size:11pt;line-height:1.3}#adjPrint h3{font-size:11.5pt;margin:10px 0 2px;break-after:avoid}#adjPrint .entry,#adjPrint tr{break-inside:avoid}#adjPrint table.grid{width:100%;table-layout:fixed}#adjPrint table.grid td,#adjPrint table.grid th{padding:1px 4px;overflow-wrap:anywhere}}
 .plansum{max-width:900px}.plansum ul{margin:2px 0}.plansum .nw{white-space:nowrap}
 @media print{.plansum{font-size:10pt;line-height:1.18}.plansum .dochead{font-size:13pt;line-height:1.25;padding-bottom:3px;margin-bottom:4px}.plansum h3{font-size:11pt;margin:5px 0 3px}.plansum table.grid td,.plansum table.grid th{padding:0 3px}.plansum tr{break-inside:avoid}}
 </style>
@@ -535,7 +537,7 @@ adj(){
    ${f.lines.map((l,i)=>`<tr><td><input list="accList" data-line="${i}.acc" value="${esc(l.acc)}" style="width:100%"></td>${f.type==='RJE'?`<td><select data-line="${i}.line"><option value="">—</option>${lineOptions(l.line)}</select></td>`:''}<td><input class="n" data-line="${i}.dr" value="${esc(l.dr)}" style="width:130px;text-align:right" inputmode="decimal"></td><td><input data-line="${i}.cr" value="${esc(l.cr)}" style="width:130px;text-align:right" inputmode="decimal"></td><td class="c"><button class="del" data-act="delline" data-i="${i}">ลบ</button></td></tr>`).join('')}
    <tr class="tot"><td${f.type==='RJE'?' colspan="2"':''}>รวม</td><td class="n">${money(sum('dr'))}</td><td class="n">${money(sum('cr'))}</td><td></td></tr></table>
    <div class="row"><button class="sec" data-act="addline">+ เพิ่มบรรทัด</button><button data-act="saveadj">บันทึกรายการ</button><button class="sec" data-act="newadj">ล้างฟอร์ม</button></div>${msgBox('adj')}</div>
-  <div class="card"><h2>รายการทั้งหมด (${S.adj.length})</h2>${S.adj.length?fltBar('adj')+(isFlt('adj')?`<div>แสดง ${shownAdj().length} จาก ${S.adj.length} รายการ</div>`:''):'ยังไม่มีรายการ'}
+  <div class="card"><h2>รายการทั้งหมด (${S.adj.length})</h2>${S.adj.length?'<div class="row"><button class="sec" data-adjx="1">ส่งออก Excel</button><button class="sec" data-adjpdf="1">ส่งออก PDF</button></div>':''}${S.adj.length?fltBar('adj')+(isFlt('adj')?`<div>แสดง ${shownAdj().length} จาก ${S.adj.length} รายการ</div>`:''):'ยังไม่มีรายการ'}
    ${shownAdj().map(j=>`<h3>${esc(j.no)} · ${j.type} · ${esc(j.period==='cur'?Y.cur:Y.prv)} ${j.draft?'<span class="tag draft">ร่าง — ยังไม่รวมในยอด</span>':''}</h3><div>${esc(j.desc)}</div>
     <table class="grid"><tr><th>บัญชี / รายการในงบ</th><th>เดบิต</th><th>เครดิต</th></tr>${j.lines.map(l=>`<tr><td>${esc(who(l))}${l.ref?` <span class="tag">${esc(l.ref)}</span>`:''}</td><td class="n">${money(l.dr)}</td><td class="n">${money(l.cr)}</td></tr>`).join('')}</table>
     <div class="row">${j.draft?`<button data-act="accept" data-id="${j.id}">รับ</button>`:''}<button class="sec" data-act="editadj" data-id="${j.id}">แก้</button><button class="del" data-act="deladj" data-id="${j.id}">ลบ</button></div>`).join('')}</div>`;
@@ -1363,6 +1365,78 @@ function validateSampling(o){
 }
 TABS.push(['sampling','10. Sampling']);
 render();
+</script>
+<script>
+"use strict";
+/* ============ ส่งออกรายการปรับปรุงเป็น Excel (ตามตัวกรองที่แสดง) ============ */
+function adjWorkbook(){
+  const C=compute(), Y=yearLabels(), year=p=>{const v=p==='cur'?Y.cur:Y.prv; return /^\d+$/.test(v)?Number(v):v;};
+  const head=['เลขที่','ประเภท','ปีที่ปรับ','สถานะ','คำอธิบาย','รหัสบัญชี','ชื่อบัญชี','รายการในงบ','เดบิต','เครดิต'];
+  const rows=[];
+  for(const j of shownAdj()) for(const l of j.lines){
+    const id=l.code!==null?S.map[l.code]:l.line;
+    rows.push([j.no,j.type,year(j.period),j.draft?'ร่าง':'รับแล้ว',j.desc,l.code??'',l.code!==null?(C.acc.get(l.code)?.name||''):'',id?L[id].name:'',l.dr?l.dr/100:null,l.cr?l.cr/100:null]);
+  }
+  const ws=XLSX.utils.aoa_to_sheet([head,...rows]), last=rows.length+1;
+  const put=(r,c,cell)=>{ws[XLSX.utils.encode_cell({r,c})]=cell;};
+  const num=(v,f)=>({t:'n',v:v/100,z:'#,##0.00',...(f?{f}:{})}), str=v=>({t:'s',v});
+  rows.forEach((x,i)=>[8,9].forEach(c=>{ if(x[c]!==null) ws[XLSX.utils.encode_cell({r:i+1,c})].z='#,##0.00'; }));
+  const sum=(k,keep)=>rows.filter(keep).reduce((t,x)=>t+Math.round((x[k]||0)*100),0);
+  let r=last+1;
+  const total=(label,dr,cr,fdr,fcr)=>{ put(r,7,str(label)); put(r,8,num(dr,fdr)); put(r,9,num(cr,fcr)); put(r,10,str('ผลต่าง')); put(r,11,num(dr-cr,`ROUND(I${r+1}-J${r+1},2)`)); r++; };
+  total('รวมทั้งหมด',sum(8,()=>true),sum(9,()=>true),`SUM(I2:I${last})`,`SUM(J2:J${last})`);
+  for(const [status,yr] of [...new Set(rows.map(x=>x[3]+'|'+x[2]))].map(k=>k.split('|'))){
+    const keep=x=>x[3]===status&&String(x[2])===yr;
+    const f=col=>`SUMIFS(${col}2:${col}${last},D2:D${last},"${status}",C2:C${last},"${yr}")`;
+    total(`รวม ${status} ปี ${yr}`,sum(8,keep),sum(9,keep),f('I'),f('J'));
+  }
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:r-1,c:11}});
+  ws['!cols']=[10,8,10,9,50,11,34,34,16,16,8,14].map(wch=>({wch}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'รายการปรับ');
+  return wb;
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-adjx]')) return;
+  try{
+    needXLSX();
+    if(!shownAdj().length) return alert('ไม่มีรายการตรงกับตัวกรอง จึงไม่มีอะไรให้ส่งออก');
+    XLSX.writeFile(adjWorkbook(),`adj-${yearLabels().cur}.xlsx`);
+  }catch(err){ alert('ส่งออกไม่สำเร็จ: '+err.message); }
+});
+</script>
+<script>
+"use strict";
+/* ============ ส่งออกรายการปรับปรุงเป็น PDF (พิมพ์ → บันทึกเป็น PDF, ตามตัวกรองที่แสดง) ============ */
+function adjPrintHTML(){
+  const C=compute(), Y=yearLabels(), list=shownAdj();
+  const who=l=>l.code!==null?`${l.code} ${C.acc.get(l.code)?.name||''}`:'-';
+  const lineName=l=>{const id=l.code!==null?S.map[l.code]:l.line; return id?L[id].name:'';};
+  const tot=(ls,k)=>ls.reduce((t,l)=>t+l[k],0);
+  const cols='<colgroup><col style="width:34%"><col style="width:34%"><col style="width:16%"><col style="width:16%"></colgroup>';
+  const head='<tr><th>บัญชี</th><th>รายการในงบ</th><th>เดบิต</th><th>เครดิต</th></tr>';
+  const entries=list.map(j=>`<div class="entry"><h3>${esc(j.no)} · ${esc(j.type)} · ปี ${esc(Y[j.period])} · ${j.draft?'ร่าง (ยังไม่รวมในยอด)':'รับแล้ว'}</h3><div>${esc(j.desc)}</div>
+   <table class="grid">${cols}${head}${j.lines.map(l=>`<tr><td>${esc(who(l))}</td><td>${esc(lineName(l))}</td><td class="n">${money(l.dr)}</td><td class="n">${money(l.cr)}</td></tr>`).join('')}
+   <tr class="tot"><td colspan="2">รวม</td><td class="n">${money(tot(j.lines,'dr'))}</td><td class="n">${money(tot(j.lines,'cr'))}</td></tr></table></div>`).join('');
+  const groups=new Map();
+  list.forEach(j=>{const k=`${j.draft?'ร่าง':'รับแล้ว'} ปี ${Y[j.period]}`; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(...j.lines);});
+  const all=list.flatMap(j=>j.lines);
+  const sumRow=(name,ls,cls='')=>`<tr class="${cls}"><td colspan="2">${esc(name)}</td><td class="n">${money(tot(ls,'dr'))}</td><td class="n">${money(tot(ls,'cr'))}</td></tr>`;
+  return dochead('รายการปรับปรุงและจัดประเภทรายการ','สำหรับปี '+Y.cur)
+   +`<div class="unit">หน่วย : บาท · ${list.length} รายการ${list.length<S.adj.length?` (เฉพาะที่กรอง จากทั้งหมด ${S.adj.length})`:''}</div>${entries}
+   <div class="entry"><h3>สรุปยอด</h3><table class="grid">${cols}<tr><th colspan="2">กลุ่ม</th><th>เดบิต</th><th>เครดิต</th></tr>${[...groups].map(([k,ls])=>sumRow(k,ls)).join('')}${sumRow('รวมทั้งหมด',all,'tot')}</table></div>`;
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-adjpdf]')) return;
+  if(!shownAdj().length) return alert('ไม่มีรายการตรงกับตัวกรอง จึงไม่มีอะไรให้ส่งออก');
+  let box=document.getElementById('adjPrint');
+  if(!box){ box=document.createElement('div'); box.id='adjPrint'; document.body.appendChild(box); }
+  box.innerHTML=adjPrintHTML();
+  const title=document.title;
+  const done=()=>{ document.body.classList.remove('adjprinting'); document.title=title; box.innerHTML=''; window.removeEventListener('afterprint',done); };
+  window.addEventListener('afterprint',done);
+  document.body.classList.add('adjprinting'); document.title=`adj-${yearLabels().cur}`;
+  window.print();
+});
 </script>
 </body>
 </html>
